@@ -54,7 +54,7 @@
 <section class="charts">
  <div class="panel chart-panel"><div class="chart-head"><div><h2>Network hashrate</h2><p>Estimated network computing power</p></div><select class="select" id="rangeHash"><option value="1m">1 month</option><option value="3m" selected>3 months</option><option value="6m">6 months</option><option value="1y">1 year</option><option value="2y">2 years</option><option value="3y">3 years</option></select></div><div class="chart-wrap"><canvas id="hashChart"></canvas></div></div>
  <div class="panel chart-panel"><div class="chart-head"><div><h2>Mining difficulty</h2><p>Historical network difficulty</p></div><select class="select" id="rangeDiff"><option value="1m">1 month</option><option value="3m">3 months</option><option value="6m">6 months</option><option value="1y" selected>1 year</option><option value="2y">2 years</option><option value="3y">3 years</option></select></div><div class="chart-wrap"><canvas id="diffChart"></canvas></div></div>
- <div class="panel chart-panel"><div class="chart-head"><div><h2>Difficulty adjustment history</h2><p>Percentage change at each retarget</p></div></div><div class="chart-wrap"><canvas id="adjustChart"></canvas></div></div>
+ <div class="panel chart-panel"><div class="chart-head"><div><h2>Difficulty adjustment history</h2><p>Percentage change at each retarget</p></div><select class="select" id="rangeAdjust"><option value="6m">6 months</option><option value="1y">1 year</option><option value="2y">2 years</option><option value="3y" selected>3 years</option></select></div><div class="chart-wrap"><canvas id="adjustChart"></canvas></div></div>
  <div class="panel chart-panel"><div class="chart-head"><div><h2>Recent block intervals</h2><p>Time between recent blocks</p></div></div><div class="chart-wrap"><canvas id="blockChart"></canvas></div></div>
 </section>
 <div class="footer"><span>Data: <a href="https://mempool.space/" target="_blank" rel="noreferrer">mempool.space API</a> · Auto-refreshes every 60 seconds</span><span id="updated">Waiting for first update</span></div>
@@ -63,7 +63,10 @@
 const API='https://mempool.space/api';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
-const compact=n=>{if(!Number.isFinite(n))return '—';let u=['','K','M','B','T','P'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return fmt(n,2)+u[i]};
+const compact=n=>{if(!Number.isFinite(n))return '—';let u=['','K','M','B','T','P','E'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return fmt(n,2)+u[i]};
+function formatHashrate(n){if(!Number.isFinite(n)||n<=0)return '—';const units=[['ZH/s',1e21],['EH/s',1e18],['PH/s',1e15],['TH/s',1e12],['GH/s',1e9]];for(const [unit,scale] of units)if(n>=scale)return fmt(n/scale,2)+' '+unit;return fmt(n,2)+' H/s'}
+let retargetAt=0,currentDifficultyValue=NaN,nextChangePercent=NaN;
+function updateNextDifficulty(){if(Number.isFinite(currentDifficultyValue)&&Number.isFinite(nextChangePercent))$('nextDifficulty').textContent=compact(currentDifficultyValue*(1+nextChangePercent/100));}
 const chartBase={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#101927',borderColor:'#33445c',borderWidth:1,titleColor:'#eef4ff',bodyColor:'#c5d2e5'}},scales:{x:{grid:{color:'#202b3b'},ticks:{color:'#8492a8',maxTicksLimit:7}},y:{grid:{color:'#202b3b'},ticks:{color:'#8492a8'}}}};
 function makeChart(id,label,color,unit=''){return new Chart($(id),{type:'line',data:{labels:[],datasets:[{label,data:[],borderColor:color,backgroundColor:color+'22',fill:true,tension:.25,pointRadius:0,pointHoverRadius:4,borderWidth:2}]},options:{...chartBase,scales:{...chartBase.scales,y:{...chartBase.scales.y,ticks:{...chartBase.scales.y.ticks,callback:v=>compact(v)+unit}}}}})}
 const hashChart=makeChart('hashChart','Hashrate','#67a9ff',' H/s');
@@ -76,28 +79,65 @@ async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.
 function countdown(ms){if(!Number.isFinite(ms)||ms<0)return 'Any moment';let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;let h=Math.floor(s/3600);s%=3600;let m=Math.floor(s/60);s%=60;return `${d}d ${h}h ${m}m ${s}s`}
 async function loadAdjustment(){
  const a=await get('/v1/difficulty-adjustment');
- const progress=Number(a.progress??0),change=Number(a.difficultyChange??0),remaining=Number(a.remainingBlocks??0),date=Number(a.estimatedRetargetDate??0)*1000;
- $('countdown').textContent=countdown(date-Date.now());
- $('retargetDate').textContent=date?new Date(date).toLocaleString():'Date unavailable';
- $('progress').style.width=Math.max(0,Math.min(100,progress*100))+'%';
- $('blocksDone').textContent=Number.isFinite(progress)?`${fmt(progress*2016,0)} of 2,016 blocks mined`:'—';
- $('progressPct').textContent=fmt(progress*100,2)+'%';
- $('change').textContent=Number.isFinite(change)?(change>=0?'+':'')+fmt(change*100,2)+'%':'—';
- $('remaining').textContent=fmt(remaining,0);
+ const progress=Number(a.progressPercent),change=Number(a.difficultyChange),remaining=Number(a.remainingBlocks),date=Number(a.estimatedRetargetDate);
+ retargetAt=Number.isFinite(date)&&date>0?date:0;
+ $('countdown').textContent=retargetAt?countdown(retargetAt-Date.now()):'Unavailable';
+ $('retargetDate').textContent=retargetAt?new Date(retargetAt).toLocaleString():'Date unavailable';
+ $('progress').style.width=Math.max(0,Math.min(100,Number.isFinite(progress)?progress:0))+'%';
+ $('blocksDone').textContent=Number.isFinite(progress)?fmt(progress*2016/100,0)+' of 2,016 blocks mined':'—';
+ $('progressPct').textContent=Number.isFinite(progress)?fmt(progress,2)+'%':'—';
+ nextChangePercent=change;
+ $('change').textContent=Number.isFinite(change)?(change>=0?'+':'')+fmt(change,2)+'%':'—';
+ $('remaining').textContent=Number.isFinite(remaining)?fmt(remaining,0):'—';
  $('targetHeight').textContent=a.nextRetargetHeight?fmt(a.nextRetargetHeight,0):'—';
- $('nextDifficulty').textContent=Number.isFinite(Number(a.currentDifficulty))?compact(Number(a.currentDifficulty)*(1+change))+' T':'—';
- $('dateMetric').textContent=date?new Date(date).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
+ updateNextDifficulty();
+ $('dateMetric').textContent=retargetAt?new Date(retargetAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
 }
 async function loadSnapshot(){
  const [h,tip,prices]=await Promise.all([get('/v1/mining/hashrate/3m'),get('/blocks/tip/height'),get('/v1/prices')]);
  const hr=Number(h.currentHashrate),df=Number(h.currentDifficulty);
- $('hashrate').textContent=hr?fmt(hr/1e18,2)+' EH/s':'—';
- $('difficulty').textContent=df?fmt(df/1e12,2)+' T':'—';
+ currentDifficultyValue=df;
+ $('hashrate').textContent=formatHashrate(hr);
+ $('difficulty').textContent=df?compact(df):'—';
+ updateNextDifficulty();
  $('height').textContent=fmt(tip,0);
  const usd=prices.USD??prices.usd;
- $('price').textContent=usd?'$'+fmt(usd,0):'—';
- if(h.hashrates?.length){let arr=h.hashrates;setSeries(hashChart,dateLabels(arr.map(x=>x.timestamp)),arr.map(x=>x.avgHashrate/1e18))}
- if(h.difficulty?.length){let arr=h.difficulty;setSeries(diffChart,dateLabels(arr.map(x=>x.timestamp)),arr.map(x=>x.difficulty/1e12))}
+ $('price').textContent=usd?'
+async function loadHistory(){
+ const interval=$('rangeAdjust').value;
+ const rows=await get('/v1/mining/difficulty-adjustments/'+interval);
+ if(Array.isArray(rows)&&rows.length){setSeries(adjustChart,rows.map(x=>new Date(x[0]*1000).toLocaleDateString(undefined,{month:'short',year:'2-digit'})),rows.map(x=>(x[3]-1)*100))}
+}
+async function loadHashRange(){
+ const period=$('rangeHash').value,h=await get('/v1/mining/hashrate/'+period);
+ if(h.hashrates?.length)setSeries(hashChart,dateLabels(h.hashrates.map(x=>x.timestamp)),h.hashrates.map(x=>x.avgHashrate/1e18));
+}
+async function loadDifficultyRange(){
+ const period=$('rangeDiff').value,h=await get('/v1/mining/hashrate/'+period);
+ if(h.difficulty?.length)setSeries(diffChart,dateLabels(h.difficulty.map(x=>x.timestamp)),h.difficulty.map(x=>x.difficulty/1e12));
+}
+async function loadBlocks(){
+ const tip=await get('/blocks/tip/height');
+ const blocks=await get('/v1/blocks/'+tip);
+ const ordered=blocks.slice().reverse();
+ const times=[];
+ for(let i=1;i<ordered.length;i++)times.push((ordered[i].timestamp-ordered[i-1].timestamp)/60);
+ if(times.length){setSeries(blockChart,ordered.slice(1).map(b=>fmt(b.height,0)),times);const avg=times.reduce((a,b)=>a+b,0)/times.length;$('blockTime').textContent=fmt(avg,1)+' min'}
+}
+async function refresh(){
+ try{
+  await Promise.all([loadAdjustment(),loadSnapshot(),loadHistory(),loadBlocks(),loadHashRange(),loadDifficultyRange()]);
+  $('status').textContent='Live · refreshed just now';$('dot').style.background='var(--green)';
+  $('updated').textContent='Last updated '+new Date().toLocaleTimeString();
+ }catch(e){$('status').textContent='Some live data unavailable';$('dot').style.background='var(--gold)';$('updated').textContent='API error: '+e.message}
+}
+$('rangeHash').addEventListener('change',()=>loadHashRange().catch(()=>{}));
+$('rangeDiff').addEventListener('change',()=>loadDifficultyRange().catch(()=>{}));
+$('rangeAdjust').addEventListener('change',()=>loadHistory().catch(()=>{}));
+refresh();setInterval(refresh,60000);setInterval(()=>{if(retargetAt)$('countdown').textContent=countdown(retargetAt-Date.now());},1000);
+</script>
+</body>
+</html>+fmt(usd,0):'—';
 }
 async function loadHistory(){
  const interval=$('rangeDiff').value;
