@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HashScope | Bitcoin Network</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#080b12;--panel:#111722;--panel2:#0d131d;--line:#202b3b;--muted:#8492a8;--text:#eef4ff;--blue:#67a9ff;--cyan:#52e0d0;--gold:#f2bd59;--green:#68dba0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#182a43 0%,var(--bg) 55%);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1400px;margin:auto;padding:28px 24px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#f5bd55,#e88b34);display:grid;place-items:center;color:#17120a;font-weight:900;font-size:23px;box-shadow:0 8px 30px #e99b3b30}.brand h1{font-size:20px;letter-spacing:.2px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 12px #68dba0}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:16px}.panel,.metric{background:linear-gradient(145deg,#141d2a,#0f1520);border:1px solid var(--line);border-radius:17px;box-shadow:0 12px 35px #0002}.panel{padding:20px}.adjust{position:relative;overflow:hidden}.adjust:after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-70px;top:-120px;background:#f2bd5910;pointer-events:none}.eyebrow{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700}.big{font-size:clamp(30px,5vw,48px);font-weight:800;letter-spacing:-1.5px;margin:8px 0 3px}.sub{color:var(--muted);font-size:12px}.progress{height:9px;background:#263246;border-radius:20px;overflow:hidden;margin:18px 0 9px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ffdf8a);border-radius:20px;transition:width .5s}.progress-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.adjust-bottom{display:flex;gap:28px;margin-top:20px;flex-wrap:wrap}.mini strong{display:block;font-size:19px;margin-top:3px}.mini span{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.metric{padding:17px 18px;min-width:0}.metric .value{font-size:clamp(20px,2.7vw,29px);font-weight:750;letter-spacing:-.7px;margin:8px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.metric .hint{color:var(--muted);font-size:11px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chart-panel{min-height:310px}.chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}.chart-head h2{font-size:14px;margin:0 0 3px}.chart-head p{margin:0;color:var(--muted);font-size:11px}.chart-wrap{height:225px;position:relative}.select{background:#172233;border:1px solid #2b3b51;color:var(--text);border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;outline:none}
+.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:18px}.footer a{color:#9fc6ff;text-decoration:none}.error{color:#ffb2a7}.loading{color:var(--muted)}@media(max-width:850px){.hero{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}@media(max-width:480px){.wrap{padding:18px 12px 32px}.top{align-items:flex-start}.status{font-size:10px}.panel{padding:16px}.metrics{gap:8px}.metric{padding:13px}.adjust-bottom{gap:18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="brand"><div class="logo">₿</div><div><h1>HashScope</h1><p>Bitcoin network observatory</p></div></div>
+ <div class="status"><span class="dot" id="dot"></span><span id="status">Connecting to live network data…</span></div>
+</header>
+<section class="hero">
+ <div class="panel adjust">
+  <div class="eyebrow">Next difficulty adjustment</div>
+  <div class="big" id="countdown">Loading…</div>
+  <div class="sub" id="retargetDate">Estimating next retarget</div>
+  <div class="progress"><div class="bar" id="progress"></div></div>
+  <div class="progress-meta"><span id="blocksDone">— blocks mined</span><span id="progressPct">—%</span></div>
+  <div class="adjust-bottom">
+   <div class="mini"><span>Expected change</span><strong id="change">—</strong></div>
+   <div class="mini"><span>Blocks remaining</span><strong id="remaining">—</strong></div>
+   <div class="mini"><span>Target height</span><strong id="targetHeight">—</strong></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="eyebrow">Network snapshot</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:22px">
+   <div class="mini"><span>Current block</span><strong id="height">—</strong></div>
+   <div class="mini"><span>Average block time</span><strong id="blockTime">—</strong></div>
+   <div class="mini"><span>BTC price</span><strong id="price">—</strong></div>
+   <div class="mini"><span>Current subsidy</span><strong>3.125 BTC</strong></div>
+  </div>
+  <p class="sub" style="margin-top:22px">Difficulty retargets every 2,016 blocks. The estimate changes as new blocks arrive.</p>
+ </div>
+</section>
+<section class="metrics">
+ <div class="metric"><div class="eyebrow">Network hashrate</div><div class="value" id="hashrate">—</div><div class="hint">Estimated rolling network average</div></div>
+ <div class="metric"><div class="eyebrow">Current difficulty</div><div class="value" id="difficulty">—</div><div class="hint">Trillions (T)</div></div>
+ <div class="metric"><div class="eyebrow">Estimated next difficulty</div><div class="value" id="nextDifficulty">—</div><div class="hint">Based on current epoch estimate</div></div>
+ <div class="metric"><div class="eyebrow">Adjustment date</div><div class="value" id="dateMetric">—</div><div class="hint">Estimated, not guaranteed</div></div>
+</section>
+<section class="charts">
+ <div class="panel chart-panel"><div class="chart-head"><div><h2>Network hashrate</h2><p>Estimated network computing power</p></div><select class="select" id="rangeHash"><option value="1m">1 month</option><option value="3m" selected>3 months</option><option value="6m">6 months</option><option value="1y">1 year</option><option value="2y">2 years</option><option value="3y">3 years</option></select></div><div class="chart-wrap"><canvas id="hashChart"></canvas></div></div>
+ <div class="panel chart-panel"><div class="chart-head"><div><h2>Mining difficulty</h2><p>Historical network difficulty</p></div><select class="select" id="rangeDiff"><option value="1m">1 month</option><option value="3m">3 months</option><option value="6m">6 months</option><option value="1y" selected>1 year</option><option value="2y">2 years</option><option value="3y">3 years</option></select></div><div class="chart-wrap"><canvas id="diffChart"></canvas></div></div>
+ <div class="panel chart-panel"><div class="chart-head"><div><h2>Difficulty adjustment history</h2><p>Percentage change at each retarget</p></div></div><div class="chart-wrap"><canvas id="adjustChart"></canvas></div></div>
+ <div class="panel chart-panel"><div class="chart-head"><div><h2>Recent block intervals</h2><p>Time between recent blocks</p></div></div><div class="chart-wrap"><canvas id="blockChart"></canvas></div></div>
+</section>
+<div class="footer"><span>Data: <a href="https://mempool.space/" target="_blank" rel="noreferrer">mempool.space API</a> · Auto-refreshes every 60 seconds</span><span id="updated">Waiting for first update</span></div>
+</div>
+<script>
+const API='https://mempool.space/api';
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
+const compact=n=>{if(!Number.isFinite(n))return '—';let u=['','K','M','B','T','P'];let i=0;while(n>=1000&&i<u.length-1){n/=1000;i++}return fmt(n,2)+u[i]};
+const chartBase={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#101927',borderColor:'#33445c',borderWidth:1,titleColor:'#eef4ff',bodyColor:'#c5d2e5'}},scales:{x:{grid:{color:'#202b3b'},ticks:{color:'#8492a8',maxTicksLimit:7}},y:{grid:{color:'#202b3b'},ticks:{color:'#8492a8'}}}};
+function makeChart(id,label,color,unit=''){return new Chart($(id),{type:'line',data:{labels:[],datasets:[{label,data:[],borderColor:color,backgroundColor:color+'22',fill:true,tension:.25,pointRadius:0,pointHoverRadius:4,borderWidth:2}]},options:{...chartBase,scales:{...chartBase.scales,y:{...chartBase.scales.y,ticks:{...chartBase.scales.y.ticks,callback:v=>compact(v)+unit}}}}})}
+const hashChart=makeChart('hashChart','Hashrate','#67a9ff',' H/s');
+const diffChart=makeChart('diffChart','Difficulty','#52e0d0','');
+const adjustChart=makeChart('adjustChart','Change','#f2bd59','%');
+const blockChart=makeChart('blockChart','Block interval','#a88bff',' min');
+function setSeries(chart,labels,data){chart.data.labels=labels;chart.data.datasets[0].data=data;chart.update()}
+function dateLabels(items){return items.map(x=>new Date(x*1000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'2-digit'}))}
+async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.ok)throw Error('API '+r.status);return r.json()}
+function countdown(ms){if(!Number.isFinite(ms)||ms<0)return 'Any moment';let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;let h=Math.floor(s/3600);s%=3600;let m=Math.floor(s/60);s%=60;return `${d}d ${h}h ${m}m ${s}s`}
+async function loadAdjustment(){
+ const a=await get('/v1/difficulty-adjustment');
+ const progress=Number(a.progress??0),change=Number(a.difficultyChange??0),remaining=Number(a.remainingBlocks??0),date=Number(a.estimatedRetargetDate??0)*1000;
+ $('countdown').textContent=countdown(date-Date.now());
+ $('retargetDate').textContent=date?new Date(date).toLocaleString():'Date unavailable';
+ $('progress').style.width=Math.max(0,Math.min(100,progress*100))+'%';
+ $('blocksDone').textContent=Number.isFinite(progress)?`${fmt(progress*2016,0)} of 2,016 blocks mined`:'—';
+ $('progressPct').textContent=fmt(progress*100,2)+'%';
+ $('change').textContent=Number.isFinite(change)?(change>=0?'+':'')+fmt(change*100,2)+'%':'—';
+ $('remaining').textContent=fmt(remaining,0);
+ $('targetHeight').textContent=a.nextRetargetHeight?fmt(a.nextRetargetHeight,0):'—';
+ $('nextDifficulty').textContent=Number.isFinite(Number(a.currentDifficulty))?compact(Number(a.currentDifficulty)*(1+change))+' T':'—';
+ $('dateMetric').textContent=date?new Date(date).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
+}
+async function loadSnapshot(){
+ const [h,tip,prices]=await Promise.all([get('/v1/mining/hashrate/3m'),get('/blocks/tip/height'),get('/v1/prices')]);
+ const hr=Number(h.currentHashrate),df=Number(h.currentDifficulty);
+ $('hashrate').textContent=hr?fmt(hr/1e18,2)+' EH/s':'—';
+ $('difficulty').textContent=df?fmt(df/1e12,2)+' T':'—';
+ $('height').textContent=fmt(tip,0);
+ const usd=prices.USD??prices.usd;
+ $('price').textContent=usd?'$'+fmt(usd,0):'—';
+ if(h.hashrates?.length){let arr=h.hashrates;setSeries(hashChart,dateLabels(arr.map(x=>x.timestamp)),arr.map(x=>x.avgHashrate/1e18))}
+ if(h.difficulty?.length){let arr=h.difficulty;setSeries(diffChart,dateLabels(arr.map(x=>x.timestamp)),arr.map(x=>x.difficulty/1e12))}
+}
+async function loadHistory(){
+ const interval=$('rangeDiff').value;
+ const rows=await get('/v1/mining/difficulty-adjustments/'+interval);
+ if(Array.isArray(rows)&&rows.length){setSeries(adjustChart,rows.map(x=>new Date(x[0]*1000).toLocaleDateString(undefined,{month:'short',year:'2-digit'})),rows.map(x=>(x[3]-1)*100))}
+}
+async function loadHashRange(){
+ const period=$('rangeHash').value,h=await get('/v1/mining/hashrate/'+period);
+ if(h.hashrates?.length)setSeries(hashChart,dateLabels(h.hashrates.map(x=>x.timestamp)),h.hashrates.map(x=>x.avgHashrate/1e18));
+ if(h.difficulty?.length)setSeries(diffChart,dateLabels(h.difficulty.map(x=>x.timestamp)),h.difficulty.map(x=>x.difficulty/1e12));
+}
+async function loadBlocks(){
+ const tip=await get('/blocks/tip/height');
+ const blocks=await get('/v1/blocks/'+tip);
+ const ordered=blocks.slice().reverse();
+ const times=[];
+ for(let i=1;i<ordered.length;i++)times.push((ordered[i].timestamp-ordered[i-1].timestamp)/60);
+ if(times.length){setSeries(blockChart,ordered.slice(1).map(b=>fmt(b.height,0)),times);const avg=times.reduce((a,b)=>a+b,0)/times.length;$('blockTime').textContent=fmt(avg,1)+' min'}
+}
+async function refresh(){
+ try{
+  await Promise.all([loadAdjustment(),loadSnapshot(),loadHistory(),loadBlocks()]);
+  $('status').textContent='Live · refreshed just now';$('dot').style.background='var(--green)';
+  $('updated').textContent='Last updated '+new Date().toLocaleTimeString();
+ }catch(e){$('status').textContent='Some live data unavailable';$('dot').style.background='var(--gold)';$('updated').textContent='API error: '+e.message}
+}
+$('rangeHash').addEventListener('change',()=>loadHashRange().catch(()=>{}));
+$('rangeDiff').addEventListener('change',()=>loadHistory().catch(()=>{}));
+refresh();setInterval(refresh,60000);setInterval(()=>{const el=$('retargetDate');},1000);
+</script>
+</body>
+</html>
