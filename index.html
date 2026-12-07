@@ -69,7 +69,7 @@ let retargetAt=0,currentDifficultyValue=NaN,nextChangePercent=NaN;
 function updateNextDifficulty(){if(Number.isFinite(currentDifficultyValue)&&Number.isFinite(nextChangePercent))$('nextDifficulty').textContent=compact(currentDifficultyValue*(1+nextChangePercent/100));}
 const chartBase={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#101927',borderColor:'#33445c',borderWidth:1,titleColor:'#eef4ff',bodyColor:'#c5d2e5'}},scales:{x:{grid:{color:'#202b3b'},ticks:{color:'#8492a8',maxTicksLimit:7}},y:{grid:{color:'#202b3b'},ticks:{color:'#8492a8'}}}};
 function makeChart(id,label,color,unit=''){return new Chart($(id),{type:'line',data:{labels:[],datasets:[{label,data:[],borderColor:color,backgroundColor:color+'22',fill:true,tension:.25,pointRadius:0,pointHoverRadius:4,borderWidth:2}]},options:{...chartBase,scales:{...chartBase.scales,y:{...chartBase.scales.y,ticks:{...chartBase.scales.y.ticks,callback:v=>compact(v)+unit}}}}})}
-const hashChart=makeChart('hashChart','Hashrate','#67a9ff',' H/s');
+const hashChart=makeChart('hashChart','Hashrate','#67a9ff',' EH/s');
 const diffChart=makeChart('diffChart','Difficulty','#52e0d0','');
 const adjustChart=makeChart('adjustChart','Change','#f2bd59','%');
 const blockChart=makeChart('blockChart','Block interval','#a88bff',' min');
@@ -79,8 +79,9 @@ async function get(path){const r=await fetch(API+path,{cache:'no-store'});if(!r.
 function countdown(ms){if(!Number.isFinite(ms)||ms<0)return 'Any moment';let s=Math.floor(ms/1000),d=Math.floor(s/86400);s%=86400;let h=Math.floor(s/3600);s%=3600;let m=Math.floor(s/60);s%=60;return `${d}d ${h}h ${m}m ${s}s`}
 async function loadAdjustment(){
  const a=await get('/v1/difficulty-adjustment');
- const progress=Number(a.progressPercent),change=Number(a.difficultyChange),remaining=Number(a.remainingBlocks),date=Number(a.estimatedRetargetDate);
- retargetAt=Number.isFinite(date)&&date>0?date:0;
+ const progress=Number(a.progressPercent),change=Number(a.difficultyChange),remaining=Number(a.remainingBlocks),dateRaw=Number(a.estimatedRetargetDate);
+ // Mempool returns estimatedRetargetDate in milliseconds. Normalize seconds too, just in case.
+ retargetAt=Number.isFinite(dateRaw)&&dateRaw>0?(dateRaw<1e12?dateRaw*1000:dateRaw):0;
  $('countdown').textContent=retargetAt?countdown(retargetAt-Date.now()):'Unavailable';
  $('retargetDate').textContent=retargetAt?new Date(retargetAt).toLocaleString():'Date unavailable';
  $('progress').style.width=Math.max(0,Math.min(100,Number.isFinite(progress)?progress:0))+'%';
